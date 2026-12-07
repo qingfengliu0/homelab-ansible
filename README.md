@@ -1,6 +1,6 @@
-# Homelab Ansible
+# Homelab automation
 
-I use Ansible to deploy self-hosted services, schedule indexing jobs, and monitor the lab. The examples here show the playbooks, roles, and templates behind that work.
+I use Ansible and PowerShell to deploy self-hosted services, schedule background jobs, monitor the lab, and maintain Windows systems.
 
 ## Start here
 
@@ -17,8 +17,9 @@ I use Ansible to deploy self-hosted services, schedule indexing jobs, and monito
 | Upstream Compose bundles | [Automatisch, HashiCorp Vault, OpenCVE, Open WebUI Pipelines, Plane, Planka, Scrypted, Splunk and Vikunja](services/compose-bundles/) |
 | Indexing and search | [GitHub repos](automation/github-repo-rag/), [Kindle](automation/kindle-rag-ingest/), [Microsoft 365](automation/m365-rag-ingest/), [Obsidian](automation/obsidian-qdrant-sync/), [YouTube transcripts](automation/youtube-rag-ingest/), [Ollama](automation/ollama/), [Qdrant](automation/qdrant/) |
 | Systemd jobs | [CVE reporting jobs and a portfolio dashboard](automation/service-jobs/) |
+| Windows PowerShell | [SonicWall configuration backups](windows/sonicwall-backup/), [win-acme for RD Gateway and IIS](windows/win-acme-ssl/) |
 
-## Try an example
+## Try an Ansible example
 
 Install Ansible on your controller and install the shared collections required by the Compose examples.
 

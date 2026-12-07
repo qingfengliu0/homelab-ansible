@@ -1,0 +1,13 @@
+# Certificate material and local renewal settings
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+*.log
+*.renewal.json
+settings.json
+settings.local.json
+private/
+logs/

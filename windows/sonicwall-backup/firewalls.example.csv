@@ -1,0 +1,2 @@
+Alias,FirewallHost
+lab-firewall,firewall.example.invalid:8443

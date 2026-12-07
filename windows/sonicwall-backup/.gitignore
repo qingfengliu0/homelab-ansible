@@ -1,0 +1,9 @@
+# Local inventory, settings, credentials, and generated exports
+*.local.csv
+*.local.psd1
+credentials/
+backups/
+*.clixml
+*.exp
+*.exp.partial
+*.log
