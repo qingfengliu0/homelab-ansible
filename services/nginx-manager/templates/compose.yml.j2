@@ -1,0 +1,14 @@
+services:
+  nginx-proxy-manager:
+    image: "{{ nginx_manager_image }}"
+    restart: unless-stopped
+    ports:
+      - "{{ nginx_manager_bind_address }}:{{ nginx_manager_http_port }}:80"
+      - "127.0.0.1:{{ nginx_manager_admin_port }}:81"
+      - "{{ nginx_manager_bind_address }}:{{ nginx_manager_https_port }}:443"
+    volumes:
+      - data:/data
+      - letsencrypt:/etc/letsencrypt
+volumes:
+  data:
+  letsencrypt:

@@ -1,0 +1,8 @@
+services:
+  mailrise:
+    image: "{{ mailrise_image }}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ mailrise_port }}:8025"
+    volumes:
+      - ./mailrise.conf:/etc/mailrise.conf:ro

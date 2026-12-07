@@ -1,0 +1,48 @@
+x-database-environment: &database-environment
+  POSTGRES_DB: zabbix
+  POSTGRES_USER: zabbix
+  POSTGRES_PASSWORD: ${ZABBIX_POSTGRES_PASSWORD:?Set ZABBIX_POSTGRES_PASSWORD}
+
+services:
+  database:
+    image: {{ zabbix_postgres_image | to_json }}
+    restart: unless-stopped
+    environment: *database-environment
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  server:
+    image: {{ zabbix_server_image | to_json }}
+    restart: unless-stopped
+    environment:
+      <<: *database-environment
+      DB_SERVER_HOST: database
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:{{ zabbix_server_port }}:10051"
+
+  web:
+    image: {{ zabbix_web_image | to_json }}
+    restart: unless-stopped
+    environment:
+      <<: *database-environment
+      DB_SERVER_HOST: database
+      ZBX_SERVER_HOST: server
+      PHP_TZ: UTC
+    depends_on:
+      database:
+        condition: service_healthy
+      server:
+        condition: service_started
+    ports:
+      - "127.0.0.1:{{ zabbix_web_port }}:8080"
+
+volumes:
+  postgres_data:

@@ -1,0 +1,63 @@
+x-netdisco-environment: &netdisco-environment
+  NETDISCO_DOMAIN: {{ netdisco_domain | to_json }}
+  NETDISCO_DB_NAME: netdisco
+  NETDISCO_DB_USER: netdisco
+  NETDISCO_DB_HOST: netdisco-postgresql
+  NETDISCO_DB_PASS: ${NETDISCO_DB_PASS:?Set NETDISCO_DB_PASS}
+  NETDISCO_RO_COMMUNITY: ${NETDISCO_RO_COMMUNITY:?Set NETDISCO_RO_COMMUNITY}
+  PGDATABASE: netdisco
+  PGHOST: netdisco-postgresql
+  PGUSER: netdisco
+  PGPASSWORD: ${NETDISCO_DB_PASS:?Set NETDISCO_DB_PASS}
+  NETDISCO_CURRENT_PG_VERSION: "18"
+
+x-netdisco-application: &netdisco-application
+  restart: unless-stopped
+  init: true
+  depends_on:
+    netdisco-db-init:
+      condition: service_completed_successfully
+  volumes:
+    - ./netdisco/nd-site-local:/home/netdisco/nd-site-local
+    - ./netdisco/config:/home/netdisco/environments
+    - ./netdisco/logs:/home/netdisco/logs
+
+services:
+  netdisco-postgresql:
+    image: netdisco/netdisco:latest-postgresql
+    restart: unless-stopped
+    shm_size: 128mb
+    volumes:
+      - postgresql:/var/lib/postgresql
+    environment:
+      <<: *netdisco-environment
+  netdisco-db-init:
+    image: netdisco/netdisco:latest-backend
+    entrypoint: []
+    command: /home/netdisco/bin/netdisco-env /home/netdisco/bin/netdisco-updatedb.sh
+    user: postgres
+    depends_on:
+      netdisco-postgresql:
+        condition: service_healthy
+    volumes:
+      - postgresql:/var/lib/pgversions/new
+      - ./netdisco/config:/home/netdisco/environments
+    environment:
+      <<: *netdisco-environment
+      DEPLOY_ADMIN_USER: "YES"
+  netdisco-backend:
+    <<: *netdisco-application
+    image: netdisco/netdisco:latest-backend
+    environment:
+      <<: *netdisco-environment
+  netdisco-web:
+    <<: *netdisco-application
+    image: netdisco/netdisco:latest-web
+    environment:
+      <<: *netdisco-environment
+      IPV: "4"
+      PORT: "5000"
+    ports:
+      - "127.0.0.1:{{ netdisco_port }}:5000"
+volumes:
+  postgresql:

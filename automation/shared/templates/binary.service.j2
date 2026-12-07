@@ -1,0 +1,27 @@
+[Unit]
+Description={{ release_name }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ release_name }}
+Group={{ release_name }}
+WorkingDirectory=/var/lib/{{ release_name }}
+ExecStart={{ release_root }}/current/{{ binary_path }} {{ binary_arguments | join(' ') }}
+Environment=HOME=/var/lib/{{ release_name }}
+{% for key, value in binary_environment | default({}) | dictsort %}
+Environment={{ key }}={{ value }}
+{% endfor %}
+StateDirectory={{ release_name }}
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

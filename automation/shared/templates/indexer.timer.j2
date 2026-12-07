@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule {{ release_name }} {{ item.name }}
+
+[Timer]
+OnCalendar={{ item.schedule }}
+Persistent=true
+RandomizedDelaySec=30s
+Unit={{ release_name }}-{{ item.name }}.service
+
+[Install]
+WantedBy=timers.target

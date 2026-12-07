@@ -1,0 +1,11 @@
+---
+- name: Apply the shared service deployment
+  ansible.builtin.import_playbook: ../shared/deploy-binary.yml
+  vars:
+    target_group: qdrant
+    release_name: qdrant
+    binary_path: bin/qdrant
+    binary_arguments:
+      - --config-path
+      - /etc/qdrant/config.yaml
+    binary_config_template: qdrant.config.yaml.j2

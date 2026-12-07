@@ -1,0 +1,4 @@
+---
+atlantis_project_dir: /opt/homelab/atlantis
+atlantis_port: 4141
+atlantis_repository: github.com/YOUR-ORG/YOUR-PRIVATE-SANDBOX

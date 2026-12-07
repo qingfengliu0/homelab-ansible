@@ -1,0 +1,67 @@
+---
+- name: Verify the deployment settings
+  ansible.builtin.assert:
+    that:
+      - compose_bundle_name is match('^[a-z][a-z0-9-]+$')
+      - compose_bundle_source is match('^/')
+      - compose_bundle_source is not search('[\r\n]')
+      - compose_bundle_health_port | int >= 0
+      - compose_bundle_health_port | int <= 65535
+    fail_msg: Set an absolute source directory and a simple project name.
+
+- name: Check for a Compose file on the controller
+  ansible.builtin.stat:
+    path: "{{ compose_bundle_source }}/compose.yml"
+  register: compose_bundle_manifest
+  delegate_to: localhost
+  become: false
+
+- name: Require a Compose manifest
+  ansible.builtin.assert:
+    that:
+      - compose_bundle_manifest.stat.isreg | default(false)
+    fail_msg: The operator-supplied bundle must contain compose.yml.
+
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ compose_bundle_destination }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Copy the operator-supplied deployment bundle
+  ansible.builtin.copy:
+    src: "{{ compose_bundle_source | regex_replace('/+$', '') }}/"
+    dest: "{{ compose_bundle_destination }}/"
+    owner: root
+    group: root
+    mode: preserve
+  no_log: true
+
+- name: Validate the Compose configuration before starting services
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.yml
+      - config
+      - --quiet
+    chdir: "{{ compose_bundle_destination }}"
+  changed_when: false
+  no_log: true
+
+- name: Start or update the Compose services
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_bundle_destination }}"
+    project_name: "{{ compose_bundle_name }}"
+    files: [compose.yml]
+    state: present
+
+- name: Wait for the configured local listener
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ compose_bundle_health_port }}"
+    timeout: 120
+  when: compose_bundle_health_port | int > 0

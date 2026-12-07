@@ -1,0 +1,47 @@
+---
+- name: Deploy Actual Budget
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    actual_directory: /opt/homelab/actual
+    actual_image: docker.io/actualbudget/actual-server:latest
+    actual_port: 5006
+
+  tasks:
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ actual_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ actual_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ actual_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ actual_port }}"
+        timeout: 120
+      when: not ansible_check_mode

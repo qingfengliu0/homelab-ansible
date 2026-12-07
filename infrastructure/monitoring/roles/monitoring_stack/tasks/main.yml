@@ -1,0 +1,68 @@
+---
+- name: Require explicit container image references
+  ansible.builtin.assert:
+    that:
+      - monitoring_prometheus_image | default('') | length > 0
+      - monitoring_alertmanager_image | default('') | length > 0
+      - monitoring_grafana_image | default('') | length > 0
+
+- name: Require a generated Grafana administrator password
+  ansible.builtin.assert:
+    that:
+      - monitoring_grafana_admin_password | default('') is match('^[A-Za-z0-9_-]{24,}$')
+  no_log: true
+
+- name: Create the monitoring project directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - "{{ monitoring_project_dir }}"
+    - "{{ monitoring_project_dir }}/config"
+
+- name: Render the monitoring configuration
+  ansible.builtin.template:
+    src: "{{ item.template }}"
+    dest: "{{ monitoring_project_dir }}/{{ item.path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { template: "compose.yml.j2", path: "compose.yml" }
+    - { template: "prometheus.yml.j2", path: "config/prometheus.yml" }
+    - { template: "alerts.yml.j2", path: "config/alerts.yml" }
+    - { template: "alertmanager.yml.j2", path: "config/alertmanager.yml" }
+    - { template: "datasource.yml.j2", path: "config/datasource.yml" }
+  register: monitoring_configs
+
+- name: Write private Grafana application settings
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ monitoring_project_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Start the monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_project_dir }}"
+    state: present
+    recreate: "{{ 'always' if monitoring_configs.changed else 'auto' }}"
+    wait: true
+    wait_timeout: 120
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Wait for Prometheus to accept requests
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ monitoring_prometheus_port }}/-/ready"
+    use_proxy: false
+  register: monitoring_prometheus
+  until: monitoring_prometheus.status == 200
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode

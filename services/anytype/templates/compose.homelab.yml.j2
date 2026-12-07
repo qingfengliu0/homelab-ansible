@@ -1,0 +1,7 @@
+services:
+{% for service, prefix in anytype_sync_nodes.items() %}
+  {{ service }}:
+    ports: !override
+      - "{{ anytype_bind_address }}:{{ '${' ~ prefix ~ '_PORT}' }}:{{ '${' ~ prefix ~ '_PORT}' }}"
+      - "{{ anytype_bind_address }}:{{ '${' ~ prefix ~ '_QUIC_PORT}' }}:{{ '${' ~ prefix ~ '_QUIC_PORT}' }}/udp"
+{% endfor %}

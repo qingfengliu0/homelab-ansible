@@ -1,0 +1,60 @@
+---
+- name: Deploy Dashy
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    dashy_directory: /opt/homelab/dashy
+    dashy_image: lissy93/dashy:latest
+    dashy_port: 4000
+
+  tasks:
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ dashy_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Create the dashboard configuration directory
+      ansible.builtin.file:
+        path: "{{ dashy_directory }}/user-data"
+        state: directory
+        mode: "0755"
+
+    - name: Install a starter dashboard without overwriting local edits
+      ansible.builtin.copy:
+        src: files/conf.yml
+        dest: "{{ dashy_directory }}/user-data/conf.yml"
+        mode: "0644"
+        force: false
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ dashy_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ dashy_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ dashy_port }}"
+        timeout: 120
+      when: not ansible_check_mode

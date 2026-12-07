@@ -1,0 +1,72 @@
+---
+- name: Deploy a private Atlantis sandbox
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars_files:
+    - settings.yml
+  pre_tasks:
+    - name: Require an image and a single private repository ID
+      ansible.builtin.assert:
+        that:
+          - atlantis_image | default('') | length > 0
+          - atlantis_repository | default('') is match('^github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
+          - atlantis_repository != 'github.com/YOUR-ORG/YOUR-PRIVATE-SANDBOX'
+
+    - name: Validate sandbox credentials
+      ansible.builtin.assert:
+        that:
+          - atlantis_github_user | default('') is match('^[A-Za-z0-9-]+$')
+          - atlantis_github_token | default('') is match('^[A-Za-z0-9_-]{24,}$')
+          - atlantis_webhook_secret | default('') is match('^[A-Za-z0-9_-]{24,}$')
+      no_log: true
+
+  tasks:
+    - name: Create the Atlantis project directory
+      ansible.builtin.file:
+        path: "{{ atlantis_project_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render Compose and server-owned repository policy
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ atlantis_project_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - compose.yml
+        - repos.yml
+      register: atlantis_configs
+
+    - name: Write private VCS settings
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ atlantis_project_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Start the Atlantis container
+      community.docker.docker_compose_v2:
+        project_src: "{{ atlantis_project_dir }}"
+        state: present
+        recreate: "{{ 'always' if atlantis_configs.changed else 'auto' }}"
+        wait: true
+        wait_timeout: 120
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Wait for the Atlantis health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ atlantis_port }}/healthz"
+        use_proxy: false
+      register: atlantis_health
+      until: atlantis_health.status == 200
+      retries: 12
+      delay: 5
+      when: not ansible_check_mode

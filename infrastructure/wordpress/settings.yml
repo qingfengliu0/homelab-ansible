@@ -1,0 +1,6 @@
+---
+wordpress_project_dir: /opt/homelab/wordpress
+wordpress_image: wordpress:php8.3-apache
+wordpress_db_image: mariadb:11.4
+wordpress_port: 8080
+wordpress_site_url: "http://localhost:{{ wordpress_port }}"

@@ -1,0 +1,62 @@
+---
+- name: Deploy WordPress with MariaDB
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars_files:
+    - settings.yml
+  pre_tasks:
+    - name: Require two different generated database passwords
+      ansible.builtin.assert:
+        that:
+          - wordpress_db_password | default('') is match('^[A-Za-z0-9_-]{24,}$')
+          - wordpress_db_root_password | default('') is match('^[A-Za-z0-9_-]{24,}$')
+          - wordpress_db_password != wordpress_db_root_password
+      no_log: true
+
+  tasks:
+    - name: Create the WordPress project directory
+      ansible.builtin.file:
+        path: "{{ wordpress_project_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the WordPress Compose project
+      ansible.builtin.template:
+        src: compose.yml.j2
+        dest: "{{ wordpress_project_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Write private MariaDB application settings
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ wordpress_project_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Start the WordPress stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ wordpress_project_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 180
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Wait for the WordPress login page
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ wordpress_port }}/wp-login.php"
+        use_proxy: false
+        status_code: [200, 301, 302]
+        follow_redirects: none
+      register: wordpress_http
+      until: wordpress_http.status in [200, 301, 302]
+      retries: 24
+      delay: 5
+      when: not ansible_check_mode

@@ -1,0 +1,6 @@
+---
+pihole_project_dir: /opt/homelab/pihole
+pihole_web_port: 8081
+pihole_dns_port: 1053
+pihole_dns_hosts:
+  - "127.0.0.1 demo.test"

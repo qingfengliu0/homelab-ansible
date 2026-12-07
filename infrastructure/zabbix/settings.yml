@@ -1,0 +1,4 @@
+---
+zabbix_project_dir: /opt/homelab/zabbix
+zabbix_web_port: 8082
+zabbix_server_port: 10051

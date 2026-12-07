@@ -1,0 +1,10 @@
+---
+- name: Apply the shared application deployment
+  ansible.builtin.import_playbook: ../shared/deploy-indexer.yml
+  vars:
+    target_group: github_repo_rag
+    release_name: github-repo-rag
+    indexer_units:
+      - name: sync
+        arguments: ['-m', 'app.sync']
+        schedule: 'hourly'

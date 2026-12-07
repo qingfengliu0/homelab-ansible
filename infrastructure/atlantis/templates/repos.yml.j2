@@ -1,0 +1,6 @@
+repos:
+  - id: {{ atlantis_repository | to_json }}
+    plan_requirements: [approved]
+    apply_requirements: [approved, mergeable, undiverged]
+    allowed_overrides: []
+    allow_custom_workflows: false

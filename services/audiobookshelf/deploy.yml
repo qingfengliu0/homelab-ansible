@@ -1,0 +1,57 @@
+---
+- name: Deploy Audiobookshelf
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    audiobookshelf_directory: /opt/homelab/audiobookshelf
+    audiobookshelf_image: ghcr.io/advplyr/audiobookshelf:latest
+    audiobookshelf_port: 13378
+    audiobookshelf_timezone: Etc/UTC
+
+  tasks:
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ audiobookshelf_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Create media directories
+      ansible.builtin.file:
+        path: "{{ audiobookshelf_directory }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - audiobooks
+        - podcasts
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ audiobookshelf_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ audiobookshelf_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ audiobookshelf_port }}"
+        timeout: 120
+      when: not ansible_check_mode

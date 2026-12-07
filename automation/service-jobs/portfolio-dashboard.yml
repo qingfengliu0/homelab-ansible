@@ -1,0 +1,11 @@
+---
+- name: Install a dashboard with a separate worker
+  ansible.builtin.import_playbook: ../shared/deploy-indexer.yml
+  vars:
+    target_group: homelab
+    release_name: portfolio-dashboard
+    indexer_units:
+      - name: web
+        arguments: [-m, uvicorn, 'app.main:app', --host, 127.0.0.1, --port, '8089']
+      - name: worker
+        arguments: [-m, app.worker]

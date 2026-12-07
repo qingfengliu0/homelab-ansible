@@ -1,0 +1,22 @@
+services:
+  atlantis:
+    image: {{ atlantis_image | to_json }}
+    restart: unless-stopped
+    environment:
+      ATLANTIS_REPO_ALLOWLIST: {{ atlantis_repository | to_json }}
+      ATLANTIS_REPO_CONFIG: /etc/atlantis/repos.yml
+      ATLANTIS_CHECKOUT_STRATEGY: merge
+      ATLANTIS_ALLOW_FORK_PRS: "false"
+      ATLANTIS_DISABLE_AUTOPLAN: "true"
+      ATLANTIS_GH_USER: ${ATLANTIS_GH_USER:?Set ATLANTIS_GH_USER}
+      ATLANTIS_GH_TOKEN: ${ATLANTIS_GH_TOKEN:?Set ATLANTIS_GH_TOKEN}
+      ATLANTIS_GH_WEBHOOK_SECRET: ${ATLANTIS_GH_WEBHOOK_SECRET:?Set ATLANTIS_GH_WEBHOOK_SECRET}
+      ATLANTIS_DATA_DIR: /atlantis-data
+    ports:
+      - "127.0.0.1:{{ atlantis_port }}:4141"
+    volumes:
+      - ./repos.yml:/etc/atlantis/repos.yml:ro
+      - atlantis_data:/atlantis-data
+
+volumes:
+  atlantis_data:

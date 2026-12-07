@@ -1,0 +1,67 @@
+---
+- name: Deploy Mailrise
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    mailrise_directory: /opt/homelab/mailrise
+    mailrise_image: yoryan/mailrise:latest
+    mailrise_port: 8025
+
+  tasks:
+    - name: Validate the notification route
+      ansible.builtin.assert:
+        that:
+          - mailrise_notification_url is defined
+          - "'://' in mailrise_notification_url"
+          - mailrise_notification_url != "ntfy://example.com/alerts"
+        fail_msg: Set a real Apprise notification URL in an encrypted variables file.
+      no_log: true
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ mailrise_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the protected Mailrise route
+      ansible.builtin.template:
+        src: templates/mailrise.conf.j2
+        dest: "{{ mailrise_directory }}/mailrise.conf"
+        owner: root
+        group: root
+        mode: "0600"
+      register: mailrise_config
+      no_log: true
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ mailrise_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command:
+        cmd: "docker compose up -d{{ ' --force-recreate' if mailrise_config.changed else '' }}"
+      args:
+        chdir: "{{ mailrise_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ mailrise_port }}"
+        timeout: 120
+      when: not ansible_check_mode

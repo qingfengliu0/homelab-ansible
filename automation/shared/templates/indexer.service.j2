@@ -1,0 +1,29 @@
+[Unit]
+Description={{ release_name }} {{ item.name }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type={{ 'oneshot' if item.schedule is defined else 'simple' }}
+User={{ release_name }}
+Group={{ release_name }}
+WorkingDirectory={{ release_root }}/current
+Environment=APP_STATE_DIRECTORY=/var/lib/{{ release_name }}
+Environment=HOME=/var/lib/{{ release_name }}
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/{{ release_name }}/service.env
+ExecStart={{ release_root }}/current/.venv/bin/python {{ item.arguments | join(' ') }}
+StateDirectory={{ release_name }}
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+{% if item.schedule is not defined %}
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+{% endif %}

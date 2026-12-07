@@ -1,0 +1,17 @@
+---
+- name: Record the prepared release
+  ansible.builtin.copy:
+    content: "{{ artifact_sha256 | lower }}\n"
+    dest: "{{ release_directory }}/.ansible-ready"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Switch the active release after preparation
+  ansible.builtin.file:
+    src: "{{ release_directory }}"
+    dest: "{{ release_root }}/current"
+    state: link
+    owner: root
+    group: root
+  register: active_release

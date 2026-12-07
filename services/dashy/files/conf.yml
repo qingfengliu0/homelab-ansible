@@ -1,0 +1,8 @@
+---
+pageInfo:
+  title: Homelab dashboard
+sections:
+  - name: Documentation
+    items:
+      - title: Dashy documentation
+        url: https://dashy.to/docs

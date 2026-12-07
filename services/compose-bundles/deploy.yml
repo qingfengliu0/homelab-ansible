@@ -1,0 +1,29 @@
+---
+- name: Deploy an operator-supplied Docker Compose project
+  hosts: homelab
+  become: true
+  vars:
+    compose_bundle_catalog:
+      - automatisch
+      - hashicorp-vault
+      - opencve
+      - open-webui-pipelines
+      - plane
+      - planka
+      - scrypted
+      - splunk
+      - vikunja
+    compose_bundle_name: "{{ stack }}"
+    compose_bundle_source: "{{ bundle_source }}"
+    compose_bundle_destination: "/opt/{{ compose_bundle_name }}"
+    compose_bundle_health_port: "{{ health_port | default(0) }}"
+  pre_tasks:
+    - name: Require a supported example and the operator's bundle path
+      ansible.builtin.assert:
+        that:
+          - stack is defined
+          - stack in compose_bundle_catalog
+          - bundle_source is defined
+        fail_msg: Set stack and bundle_source before running this play.
+  roles:
+    - compose_bundle

@@ -1,0 +1,45 @@
+services:
+  database:
+    image: "{{ nextcloud_database_image }}"
+    restart: unless-stopped
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+    environment:
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - database:/var/lib/mysql
+  redis:
+    image: "{{ nextcloud_cache_image }}"
+    restart: unless-stopped
+  nextcloud:
+    image: "{{ nextcloud_image }}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ nextcloud_port }}:80"
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      MYSQL_HOST: database
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: {{ nextcloud_admin_user | to_json }}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?Set NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: {{ nextcloud_trusted_domains | to_json }}
+      TRUSTED_PROXIES: {{ nextcloud_trusted_proxies | to_json }}
+    volumes:
+      - nextcloud:/var/www/html
+volumes:
+  database:
+  nextcloud:

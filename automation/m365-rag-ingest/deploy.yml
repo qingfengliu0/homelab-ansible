@@ -1,0 +1,13 @@
+---
+- name: Apply the shared application deployment
+  ansible.builtin.import_playbook: ../shared/deploy-indexer.yml
+  vars:
+    target_group: m365_rag_ingest
+    release_name: m365-rag-ingest
+    indexer_units:
+      - name: ingest
+        arguments: ['-m', 'app.sync']
+        schedule: 'hourly'
+      - name: calendar
+        arguments: ['-m', 'app.calendar_job']
+        schedule: 'hourly'

@@ -1,0 +1,7 @@
+---
+- name: Deploy the Linux monitoring stack
+  hosts: homelab
+  become: true
+  gather_facts: false
+  roles:
+    - monitoring_stack

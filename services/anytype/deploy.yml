@@ -1,0 +1,83 @@
+---
+- name: Deploy Anytype sync
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    anytype_directory: /opt/homelab/anytype
+    anytype_version: v8.0.1
+    anytype_external_hosts: "127.0.0.1"
+    anytype_bind_address: "127.0.0.1"
+    anytype_sync_nodes:
+      any-sync-node-1: ANY_SYNC_NODE_1
+      any-sync-node-2: ANY_SYNC_NODE_2
+      any-sync-node-3: ANY_SYNC_NODE_3
+      any-sync-coordinator: ANY_SYNC_COORDINATOR
+      any-sync-filenode: ANY_SYNC_FILENODE
+      any-sync-consensusnode: ANY_SYNC_CONSENSUSNODE
+
+  tasks:
+    - name: Validate the Garage RPC secret
+      ansible.builtin.assert:
+        that:
+          - anytype_garage_rpc_secret is defined
+          - anytype_garage_rpc_secret is match('^[A-Fa-f0-9]{64}$')
+        fail_msg: "Generate a Garage RPC secret with openssl rand -hex 32."
+      no_log: true
+
+    - name: Install Git
+      ansible.builtin.package:
+        name: git
+        state: present
+
+    - name: Create the Anytype project directory
+      ansible.builtin.file:
+        path: "{{ anytype_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Check out the upstream release
+      ansible.builtin.git:
+        repo: https://github.com/anyproto/any-sync-dockercompose.git
+        dest: "{{ anytype_directory }}"
+        version: "{{ anytype_version }}"
+
+    - name: Seed the upstream settings file
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ anytype_directory }}/.env.example"
+        dest: "{{ anytype_directory }}/.env"
+        mode: "0600"
+        force: false
+      when: not ansible_check_mode
+
+    - name: Set the advertised addresses and private Garage credential
+      ansible.builtin.lineinfile:
+        path: "{{ anytype_directory }}/.env"
+        regexp: "^{{ item.name }}="
+        line: "{{ item.name }}={{ item.value | to_json }}"
+        mode: "0600"
+      loop:
+        - {name: EXTERNAL_LISTEN_HOSTS, value: "{{ anytype_external_hosts }}"}
+        - {name: GARAGE_RPC_SECRET, value: "{{ anytype_garage_rpc_secret }}"}
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Render the Anytype transport port bindings
+      ansible.builtin.template:
+        src: templates/compose.homelab.yml.j2
+        dest: "{{ anytype_directory }}/compose.homelab.yml"
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Start the upstream Anytype stack
+      ansible.builtin.command: docker compose -f docker-compose.yml -f compose.homelab.yml up -d
+      args:
+        chdir: "{{ anytype_directory }}"
+      register: anytype_start
+      changed_when: >-
+        'Created' in (anytype_start.stdout ~ anytype_start.stderr) or
+        'Started' in (anytype_start.stdout ~ anytype_start.stderr) or
+        'Recreated' in (anytype_start.stdout ~ anytype_start.stderr)

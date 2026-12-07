@@ -1,0 +1,44 @@
+x-authentik-settings: &authentik-settings
+  image: "{{ authentik_image }}"
+  restart: unless-stopped
+  shm_size: 512mb
+  depends_on:
+    postgresql:
+      condition: service_healthy
+  environment:
+    AUTHENTIK_POSTGRESQL__HOST: postgresql
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?Set PG_PASS}
+    AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?Set AUTHENTIK_SECRET_KEY}
+  volumes:
+    - authentik-data:/data
+
+services:
+  postgresql:
+    image: "{{ authentik_postgres_image }}"
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_DB: authentik
+      POSTGRES_PASSWORD: ${PG_PASS:?Set PG_PASS}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "authentik", "-d", "authentik"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+  server:
+    <<: *authentik-settings
+    command: server
+    ports:
+      - "127.0.0.1:{{ authentik_http_port }}:9000"
+      - "127.0.0.1:{{ authentik_https_port }}:9443"
+  worker:
+    <<: *authentik-settings
+    command: worker
+
+volumes:
+  authentik-data:
+  postgres-data:

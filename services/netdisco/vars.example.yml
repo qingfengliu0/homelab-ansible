@@ -1,0 +1,3 @@
+---
+netdisco_db_password: "REPLACE_WITH_UNIQUE_SECRET"
+netdisco_snmp_community: "REPLACE_WITH_SNMP_COMMUNITY"

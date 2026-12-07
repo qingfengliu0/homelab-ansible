@@ -1,0 +1,50 @@
+---
+- name: Deploy Nginx Proxy Manager
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    nginx_manager_directory: /opt/homelab/nginx-manager
+    nginx_manager_image: jc21/nginx-proxy-manager:latest
+    nginx_manager_bind_address: 127.0.0.1
+    nginx_manager_http_port: 8081
+    nginx_manager_https_port: 8443
+    nginx_manager_admin_port: 8180
+
+  tasks:
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ nginx_manager_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ nginx_manager_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ nginx_manager_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ nginx_manager_admin_port }}"
+        timeout: 120
+      when: not ansible_check_mode

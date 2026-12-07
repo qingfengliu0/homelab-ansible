@@ -1,0 +1,16 @@
+services:
+  audiobookshelf:
+    image: "{{ audiobookshelf_image }}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ audiobookshelf_port }}:80"
+    environment:
+      TZ: {{ audiobookshelf_timezone | to_json }}
+    volumes:
+      - ./audiobooks:/audiobooks:ro
+      - ./podcasts:/podcasts
+      - config:/config
+      - metadata:/metadata
+volumes:
+  config:
+  metadata:

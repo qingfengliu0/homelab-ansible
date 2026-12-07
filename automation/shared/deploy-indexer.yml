@@ -1,0 +1,76 @@
+---
+- name: Deploy a scheduled or web-based indexing application
+  hosts: "{{ target_group }}"
+  become: true
+  serial: 1
+  vars:
+    release_root: "/opt/{{ release_name }}"
+    release_directory: "{{ release_root }}/releases/{{ artifact_sha256 | lower }}"
+    staged_archive: "{{ release_root }}/staging/{{ artifact_sha256 | lower }}.tar.gz"
+    artifact_required_paths:
+      - requirements.txt
+      - wheelhouse
+
+  tasks:
+    - name: Stage the packaged application
+      ansible.builtin.import_tasks: tasks/stage-archive.yml
+
+    - name: Prepare the application virtual environment
+      when: not prepared_release.stat.exists
+      block:
+        - name: Create the Python virtual environment
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -m
+              - venv
+              - "{{ release_directory }}/.venv"
+            creates: "{{ release_directory }}/.venv/bin/python"
+
+        - name: Install the runtime dependencies from the packaged wheels
+          ansible.builtin.pip:
+            requirements: "{{ release_directory }}/requirements.txt"
+            virtualenv: "{{ release_directory }}/.venv"
+            extra_args: "--no-index --only-binary=:all: --find-links={{ release_directory }}/wheelhouse"
+
+    - name: Activate the prepared application
+      ansible.builtin.import_tasks: tasks/activate-release.yml
+
+    - name: Install application service units
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../shared/templates/indexer.service.j2"
+        dest: "/etc/systemd/system/{{ release_name }}-{{ item.name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ indexer_units }}"
+      register: indexer_service_units
+
+    - name: Install scheduled timers
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../shared/templates/indexer.timer.j2"
+        dest: "/etc/systemd/system/{{ release_name }}-{{ item.name }}.timer"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ indexer_units | selectattr('schedule', 'defined') | list }}"
+      register: indexer_timer_units
+
+    - name: Reload changed systemd units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: indexer_service_units.changed or indexer_timer_units.changed
+
+    - name: Enable long-running application services
+      ansible.builtin.systemd_service:
+        name: "{{ release_name }}-{{ item.name }}.service"
+        enabled: true
+        state: "{{ 'restarted' if active_release.changed or indexer_service_units.changed else 'started' }}"
+      loop: "{{ indexer_units | rejectattr('schedule', 'defined') | list }}"
+
+    - name: Enable scheduled application jobs
+      ansible.builtin.systemd_service:
+        name: "{{ release_name }}-{{ item.name }}.timer"
+        enabled: true
+        state: "{{ 'restarted' if indexer_timer_units.changed else 'started' }}"
+      loop: "{{ indexer_units | selectattr('schedule', 'defined') | list }}"

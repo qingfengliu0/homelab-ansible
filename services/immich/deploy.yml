@@ -1,0 +1,67 @@
+---
+- name: Deploy Immich
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    immich_directory: /opt/homelab/immich
+    immich_version: v3.2.2
+    immich_database_image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    immich_cache_image: docker.io/valkey/valkey:9
+    immich_port: 2283
+
+  tasks:
+    - name: Validate local secrets
+      ansible.builtin.assert:
+        that:
+          - immich_db_password is defined
+          - immich_db_password is match('^[A-Za-z0-9_-]{24,90}$')
+          - immich_db_password != 'REPLACE_WITH_UNIQUE_SECRET'
+        fail_msg: "Set unique, URL-safe secrets in an encrypted variables file."
+      no_log: true
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ immich_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the protected environment file
+      ansible.builtin.template:
+        src: templates/service.env.j2
+        dest: "{{ immich_directory }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ immich_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ immich_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ immich_port }}"
+        timeout: 120
+      when: not ansible_check_mode

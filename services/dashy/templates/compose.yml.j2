@@ -1,0 +1,8 @@
+services:
+  dashy:
+    image: "{{ dashy_image }}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ dashy_port }}:8080"
+    volumes:
+      - ./user-data:/app/user-data:ro

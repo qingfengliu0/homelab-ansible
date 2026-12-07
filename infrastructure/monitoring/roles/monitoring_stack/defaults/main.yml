@@ -1,0 +1,6 @@
+---
+monitoring_project_dir: /opt/homelab/monitoring
+monitoring_prometheus_port: 9090
+monitoring_alertmanager_port: 9093
+monitoring_grafana_port: 3000
+monitoring_metrics_targets: []

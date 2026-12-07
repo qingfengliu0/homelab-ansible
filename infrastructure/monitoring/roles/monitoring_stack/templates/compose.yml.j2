@@ -1,0 +1,36 @@
+services:
+  prometheus:
+    image: {{ monitoring_prometheus_image | to_json }}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ monitoring_prometheus_port }}:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+
+  alertmanager:
+    image: {{ monitoring_alertmanager_image | to_json }}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ monitoring_alertmanager_port }}:9093"
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+
+  grafana:
+    image: {{ monitoring_grafana_image | to_json }}
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:{{ monitoring_grafana_port }}:3000"
+    volumes:
+      - ./config/datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:

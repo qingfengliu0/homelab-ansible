@@ -1,0 +1,12 @@
+---
+- name: Apply the shared service deployment
+  ansible.builtin.import_playbook: ../shared/deploy-binary.yml
+  vars:
+    target_group: ollama
+    release_name: ollama
+    binary_path: bin/ollama
+    binary_arguments:
+      - serve
+    binary_environment:
+      OLLAMA_HOST: "127.0.0.1:11434"
+      OLLAMA_MODELS: /var/lib/ollama/models

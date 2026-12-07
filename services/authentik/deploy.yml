@@ -1,0 +1,71 @@
+---
+- name: Deploy authentik
+  hosts: homelab
+  become: true
+  gather_facts: false
+  vars:
+    authentik_directory: /opt/homelab/authentik
+    authentik_image: ghcr.io/goauthentik/server:2026.11.0
+    authentik_postgres_image: postgres:16-alpine
+    authentik_http_port: 9000
+    authentik_https_port: 9443
+
+  tasks:
+    - name: Validate local secrets
+      ansible.builtin.assert:
+        that:
+          - authentik_db_password is defined
+          - authentik_db_password is match('^[A-Za-z0-9_-]{24,90}$')
+          - authentik_db_password != 'REPLACE_WITH_UNIQUE_SECRET'
+          - authentik_secret_key is defined
+          - authentik_secret_key is match('^[A-Za-z0-9_-]{24,90}$')
+          - authentik_secret_key != 'REPLACE_WITH_UNIQUE_SECRET'
+          - authentik_db_password != authentik_secret_key
+        fail_msg: "Set unique, URL-safe secrets in an encrypted variables file."
+      no_log: true
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Create the deployment directory
+      ansible.builtin.file:
+        path: "{{ authentik_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Render the protected environment file
+      ansible.builtin.template:
+        src: templates/service.env.j2
+        dest: "{{ authentik_directory }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Render the Compose file
+      ansible.builtin.template:
+        src: templates/compose.yml.j2
+        dest: "{{ authentik_directory }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reconcile the service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ authentik_directory }}"
+      register: compose_up
+      changed_when: >-
+        'Created' in (compose_up.stdout ~ compose_up.stderr) or
+        'Started' in (compose_up.stdout ~ compose_up.stderr) or
+        'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+
+    - name: Wait for the service port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ authentik_http_port }}"
+        timeout: 120
+      when: not ansible_check_mode

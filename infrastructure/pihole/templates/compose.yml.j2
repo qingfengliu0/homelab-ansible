@@ -1,0 +1,20 @@
+services:
+  pihole:
+    image: {{ pihole_image | to_json }}
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      FTLCONF_webserver_api_password: ${PIHOLE_ADMIN_PASSWORD:?Set PIHOLE_ADMIN_PASSWORD}
+      FTLCONF_dns_hosts: {{ pihole_dns_hosts | join(';') | to_json }}
+{% if pihole_dns_upstreams | default([]) %}
+      FTLCONF_dns_upstreams: {{ pihole_dns_upstreams | join(';') | to_json }}
+{% endif %}
+    ports:
+      - "127.0.0.1:{{ pihole_web_port }}:80"
+      - "127.0.0.1:{{ pihole_dns_port }}:53/tcp"
+      - "127.0.0.1:{{ pihole_dns_port }}:53/udp"
+    volumes:
+      - pihole_data:/etc/pihole
+
+volumes:
+  pihole_data:

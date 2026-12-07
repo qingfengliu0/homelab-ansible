@@ -1,0 +1,12 @@
+---
+- name: Apply the shared application deployment
+  ansible.builtin.import_playbook: ../shared/deploy-indexer.yml
+  vars:
+    target_group: obsidian_qdrant_sync
+    release_name: obsidian-qdrant-sync
+    indexer_units:
+      - name: web
+        arguments: ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8083']
+      - name: sync
+        arguments: ['-m', 'app.sync']
+        schedule: 'hourly'

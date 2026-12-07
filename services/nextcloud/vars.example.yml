@@ -1,0 +1,4 @@
+---
+nextcloud_db_root_password: "REPLACE_WITH_UNIQUE_SECRET"
+nextcloud_db_password: "REPLACE_WITH_UNIQUE_SECRET"
+nextcloud_admin_password: "REPLACE_WITH_UNIQUE_SECRET"

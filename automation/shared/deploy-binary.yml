@@ -1,0 +1,51 @@
+---
+- name: Deploy a local AI service from a verified binary archive
+  hosts: "{{ target_group }}"
+  become: true
+  serial: 1
+  vars:
+    release_root: "/opt/{{ release_name }}"
+    release_directory: "{{ release_root }}/releases/{{ artifact_sha256 | lower }}"
+    staged_archive: "{{ release_root }}/staging/{{ artifact_sha256 | lower }}.tar.gz"
+    artifact_required_paths:
+      - "{{ binary_path }}"
+  tasks:
+    - name: Stage the packaged binary
+      ansible.builtin.import_tasks: tasks/stage-archive.yml
+
+    - name: Make the service executable
+      ansible.builtin.file:
+        path: "{{ release_directory }}/{{ binary_path }}"
+        state: file
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install service configuration
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../shared/templates/{{ binary_config_template }}"
+        dest: "/etc/{{ release_name }}/config.yaml"
+        owner: root
+        group: "{{ release_name }}"
+        mode: "0640"
+      when: binary_config_template is defined
+      register: binary_config
+
+    - name: Activate the prepared binary
+      ansible.builtin.import_tasks: tasks/activate-release.yml
+
+    - name: Install the service unit
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../shared/templates/binary.service.j2"
+        dest: "/etc/systemd/system/{{ release_name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      register: binary_unit
+
+    - name: Enable the local service and restart when its inputs change
+      ansible.builtin.systemd_service:
+        name: "{{ release_name }}.service"
+        daemon_reload: "{{ binary_unit.changed }}"
+        enabled: true
+        state: "{{ 'restarted' if active_release.changed or binary_unit.changed or binary_config.changed else 'started' }}"
